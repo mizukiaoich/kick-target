@@ -1,0 +1,64 @@
+name: テストして公開
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+  api: # 変数 API_BASE を設定するまでは動かない(ゲームだけ公開される)
+    needs: test
+    if: vars.API_BASE != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 設定の確認
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          API_BASE: ${{ vars.API_BASE }}
+        run: |
+          ok=1; ng() { echo "::error::$1"; ok=0; }
+          [ -n "$TOKEN" ] || ng "Secret CLOUDFLARE_API_TOKEN がありません(名前を確認)"
+          [[ "$TOKEN" =~ [[:space:]] ]] && ng "CLOUDFLARE_API_TOKEN に空白か改行が入っています"
+          [ -n "$ACCOUNT" ] || ng "Secret CLOUDFLARE_ACCOUNT_ID がありません(名前を確認)"
+          [ -z "$ACCOUNT" ] || [[ "$ACCOUNT" =~ ^[0-9a-f]{32}$ ]] || ng "CLOUDFLARE_ACCOUNT_ID が32文字の英数字ではありません"
+          [[ "$API_BASE" =~ ^https://kick-target-api\.[a-z0-9-]+\.workers\.dev/?$ ]] || echo "::warning::API_BASE が標準の形と違います: $API_BASE"
+          [ $ok = 1 ]
+      - name: Cloudflare へ公開
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OWNER: ${{ github.repository_owner }}
+          EXTRA: ${{ vars.EXTRA_ORIGIN }}
+        run: ALLOWED_ORIGINS="https://${OWNER,,}.github.io${EXTRA:+,$EXTRA}" npm run api:deploy
+      - name: 動作の確認
+        env: { API_BASE: "${{ vars.API_BASE }}" }
+        run: curl -fsS --retry 8 --retry-delay 10 --retry-all-errors "${API_BASE%/}/api/rankings/current"
+  pages:
+    needs: [test, api]
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.api.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+        env: { VITE_API_BASE: "${{ vars.API_BASE }}" }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - id: d
+        uses: actions/deploy-pages@v5

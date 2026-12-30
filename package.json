@@ -1,0 +1,23 @@
+{
+  "name": "kick-target",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "SINGLE=1 vite build --outDir dist-single",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "balance": "node scripts/balance.mjs",
+    "api:dev": "wrangler d1 migrations apply kick-target --local -c server/wrangler.toml && wrangler dev -c server/wrangler.toml",
+    "api:deploy": "node scripts/deploy-api.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

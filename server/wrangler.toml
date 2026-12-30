@@ -1,0 +1,32 @@
+name = "kick-target-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# ゲームを公開しているサイトの「オリジン」(https://ユーザー名.github.io)。カンマ区切りで複数可。
+# GitHub Actions から公開すると自動で上書きされる。
+[vars]
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kick-target"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# 毎週月曜 0:01(日本時間)に前週の順位を確定する
+[triggers]
+crons = ["1 15 * * SUN"]
+
+# 短時間の連続アクセスを防ぐ(Cloudflareの拠点ごとのおおよその制限)
+[[ratelimits]]
+name = "RL_READ"
+namespace_id = "7301"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_WRITE"
+namespace_id = "7302"
+simple = { limit = 10, period = 60 }
+
+[observability]
+enabled = true
