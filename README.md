@@ -39,6 +39,10 @@ npm ci
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... ALLOWED_ORIGINS=https://ユーザー名.github.io npm run api:deploy
 ```
 
+## 今週のランキングを消す
+
+Actions → 「今週のランキングを消す」→ Run workflow で、確認欄に「消す」と入力する。今週の記録だけが消え、プレイヤーと過去の週は残る。元には戻せない。
+
 ## 開発
 
 Node.js 22 が必要です。

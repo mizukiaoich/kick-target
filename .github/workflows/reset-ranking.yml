@@ -1,0 +1,29 @@
+name: 今週のランキングを消す
+# Actions の画面から手動でだけ動く。消した記録は元に戻せない。
+on:
+  workflow_dispatch:
+    inputs:
+      confirm: { description: "消してよければ「消す」と入力", required: true }
+permissions: { contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  reset:
+    if: inputs.confirm == '消す'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 今週の記録だけを消す
+        run: |
+          P=$(node --input-type=module -e "import {periodAt} from './server/src/period.js'; console.log(periodAt(Date.now()).periodId)")
+          [[ "$P" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          q() { npx wrangler d1 execute kick-target --remote --yes --json --command "$1"; }
+          C="SELECT (SELECT COUNT(*) FROM weekly_rankings WHERE period_id='$P') AS rankings, (SELECT COUNT(*) FROM weekly_records WHERE period_id='$P') AS records, (SELECT COUNT(*) FROM players) AS players"
+          echo "対象の週: $P / 消す前"; q "$C"
+          q "DELETE FROM weekly_records WHERE period_id='$P'; DELETE FROM weekly_rankings WHERE period_id='$P'; DELETE FROM score_counts WHERE period_id='$P';"
+          echo "消した後"; q "$C"
