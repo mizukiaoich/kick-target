@@ -49,7 +49,7 @@ test('飛行中は追加で撃てず、撃つたびに1球減り、0球でゲー
   const c = new GameCore(cfg, stages); c.shoot(inp(6, 6)); assert.equal(c.shoot(inp(0, 1)), false); assert.equal(c.balls, 9);
   while (c.status === 'flying') c.step(); for (let i = 0; i < 9; i++) fly(c, inp(6, 6)); assert.equal(c.status, 'gameOver'); assert.equal(c.shoot(inp(0, 1)), false); assert.deepEqual(c.summary().stageResults[0], { stage: 1, destroyed: 0, cleared: false, balls: 0 });
 });
-test('9枚でクリア、余り球の持ち越しと9球補充', () => { const c = new GameCore(cfg, stages); for (const r of R) fly(c, inp(r.x, r.y)); assert.equal(c.status, 'stageClear'); assert.equal(c.balls, 1 + 9); c.nextStage(); assert.equal(c.stageIndex, 1); assert.equal(c.remaining, 9); });
+test('9枚でクリア、余り球の持ち越しと5球補充', () => { const c = new GameCore(cfg, stages); for (const r of R) fly(c, inp(r.x, r.y)); assert.equal(c.status, 'stageClear'); assert.equal(c.balls, 1 + 5); c.nextStage(); assert.equal(c.stageIndex, 1); assert.equal(c.remaining, 9); });
 test('4ステージ通しでゲームクリアになり、記録の再計算と一致する', () => {
   const c = playGame(0); assert.equal(c.status, 'gameClear'); assert.equal(c.total, 36);
   const r = replay(JSON.parse(JSON.stringify(c.shots)), cfg, stages); assert.ok(r.ok && r.clearedAll); assert.equal(r.destroyed, 36);

@@ -4,11 +4,11 @@
 // (古いルールで遊んだ送信待ち記録を、サーバーが新ルールで誤判定しないため)
 export const gameConfig = {
   gameVersion: '1.0.0',
-  rulesVersion: '2',
+  rulesVersion: '3',
 
   balls: {
     initial: 10,        // STAGE 1 開始時
-    refillPerClear: 9,  // ステージクリア時の補充
+    refillPerClear: 5,  // ステージクリア時の補充
   },
 
   // 座標: x=左右 / y=高さ / z=奥行き。ゴール面が z=0、手前が +
