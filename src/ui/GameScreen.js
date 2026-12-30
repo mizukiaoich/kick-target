@@ -4,7 +4,7 @@ export class GameScreen {
     this.stage = h('b', { class: 'stage' }); this.balls = h('b'); this.left = h('b'); this.total = h('b'); this.grid = h('div', { class: 'g' });
     this.label = h('div', { class: 'break', 'aria-live': 'polite' }); this.banner = h('div', { class: 'banner', 'aria-live': 'assertive' }); this.guide = h('p', { class: 'guide' });
     this.el = h('section', { class: 'game' },
-      h('div', { class: 'hud' }, this.stage, this.grid, h('dl', {}, h('div', {}, h('dt', {}, 'ボール'), h('dd', {}, '残り', this.balls)), h('div', {}, h('dt', {}, 'パネル'), h('dd', {}, '残り', this.left, ' / 9')), h('div', {}, h('dt', {}, '累計'), h('dd', {}, this.total, '枚'))), h('button', { type: 'button', class: 'pause', 'aria-label': '一時停止', onclick: pause }, h('i'), h('i'))),
+      h('div', { class: 'hud' }, this.stage, this.grid, h('dl', {}, h('div', {}, h('dt', {}, 'ボール'), h('dd', {}, h('small', {}, '残り'), this.balls)), h('div', {}, h('dt', {}, 'パネル'), h('dd', {}, h('small', {}, '残り'), this.left, ' / 9')), h('div', {}, h('dt', {}, '累計'), h('dd', {}, this.total, '枚'))), h('button', { type: 'button', class: 'pause', 'aria-label': '一時停止', onclick: pause }, h('i'), h('i'))),
       this.label, this.banner, this.guide);
   }
   update(core) {

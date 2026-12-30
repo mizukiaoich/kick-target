@@ -25,12 +25,12 @@ export class SceneManager {
     this.scene.add(createStadium(), this.goal.group, this.panels.group, this.obstacles.group, this.ball.group, this.fx.group);
     this.slow = 0; this.frames = 0;
     this.resize();
-    addEventListener('resize', () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
   }
   resize() {
     const w = this.canvas.parentElement.clientWidth || innerWidth, h = this.canvas.parentElement.clientHeight || innerHeight;
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false);
-    this.cam.resize(w, h); this.onResize?.();
+    this.cam.resize(w, h, this.getArea?.(w, h));
   }
   // 重い端末では解像度、次に影の順で負荷を下げる
   watchSpeed(dt) {

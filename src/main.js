@@ -60,26 +60,39 @@ async function boot() {
       await queue.add({ recordId, gameVersion: gameConfig.gameVersion, rulesVersion: gameConfig.rulesVersion, destroyed: summary.destroyed, clearedAll: summary.clearedAll, shots: core.shots, createdAt: Date.now() });
     },
   });
-  // タイトルではメニューに重ならない位置へ景色をずらす(プレイ中のカメラは固定)
-  const frameTitle = () => {
-    const c = scene.cam.camera, w = canvas.clientWidth, hgt = canvas.clientHeight, title = game.state.is('TITLE');
-    if (title) c.setViewOffset(w, hgt, w > hgt ? -w * 0.17 : 0, w > hgt ? hgt * 0.02 : hgt / w < 1.95 ? -hgt * 0.09 : -hgt * 0.02, w, hgt); else c.clearViewOffset();
-    if (title) scene.ball.titlePose(w <= hgt);
+  // 情報欄やメニューの実際の位置を測り、残った範囲にゴールとボールを収める(プレイ中のカメラは固定)
+  const app = document.getElementById('app');
+  scene.getArea = (w, hgt) => {
+    const y0 = app.getBoundingClientRect().top, box = (q) => { const r = root.querySelector(q)?.getBoundingClientRect(); return r?.height ? { top: r.top - y0, bottom: r.bottom - y0 } : null; };
+    if (game.state.is('TITLE')) {
+      if (w > hgt) return { shiftX: -w * 0.17, bottom: hgt - 6 };
+      const logo = box('.logo'), menu = box('.menu'); return logo && menu ? { only: 'goal', top: logo.bottom + 4, bottom: menu.top - 8 } : {};
+    }
+    const hud = box('.hud'), guide = w > hgt ? 6 : 38, low = settings.hudPosition === 'bottom';
+    if (!hud) return { bottom: hgt - guide };
+    return low ? { top: 12, bottom: hud.top - 8 } : { top: hud.bottom + 10, bottom: hgt - guide };
   };
-  scene.onResize = frameTitle;
-  const start = () => { ui.go('game'); game.start(); frameTitle(); };
-  const toTitle = () => { game.toTitle(); frameTitle(); ui.go('title'); };
+  const fitScene = () => { scene.resize(); if (game.state.is('TITLE')) scene.ball.titlePose(canvas.clientWidth <= canvas.clientHeight); };
+  // 実際に見えている高さに合わせる。アプリ内ブラウザでは 100dvh が見える範囲とずれることがある
+  const applyDisplay = () => {
+    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type === 'text';
+    if (!typing) app.style.setProperty('--ah', Math.min(innerHeight, Math.round(window.visualViewport?.height ?? innerHeight)) + 'px');
+    app.style.setProperty('--scale', settings.screenSize / 100); app.dataset.hud = settings.hudPosition; fitScene();
+  };
+  addEventListener('resize', applyDisplay); window.visualViewport?.addEventListener('resize', applyDisplay); addEventListener('focusout', () => setTimeout(applyDisplay, 250));
+  const start = () => { ui.go('game'); game.start(); fitScene(); };
+  const toTitle = () => { game.toTitle(); ui.go('title'); fitScene(); };
 
   ui.add('game', gameScreen);
   ui.add('title', new TitleScreen({ ui, player, start, best: () => best, period: () => period }));
-  ui.add('pause', new PauseScreen({ ui, resume: () => { ui.back(); game.resume(); }, quit: toTitle }));
+  ui.add('pause', new PauseScreen({ ui, resume: () => { ui.back(); fitScene(); game.resume(); }, quit: toTitle }));
   ui.add('result', new ResultScreen({ ui, retry: start, quit: toTitle }));
   ui.add('ranking', new RankingScreen({ ui, player, onPeriod: (p) => { period = p; } }));
   ui.add('past', new PastScreen({ ui, player }));
   ui.add('howto', new HowToScreen({ ui }));
   ui.add('settings', new SettingsScreen({ ui, settings, player, quit: toTitle,
-    changed: (k) => { audio.apply(); if (k.startsWith('se')) audio.play('hit'); if (k === 'vibration') vibrate('panel'); store.set('kv', 'settings', { ...settings }); },
-    adopt: async (r) => { await player.adopt(r); if (r.settings) { Object.assign(settings, sanitize(r.settings)); audio.apply(); await store.set('kv', 'settings', { ...settings }); } } }));
+    changed: (k) => { audio.apply(); if (k === 'hudPosition' || k === 'screenSize') applyDisplay(); if (k.startsWith('se')) audio.play('hit'); if (k === 'vibration') vibrate('panel'); store.set('kv', 'settings', { ...settings }); },
+    adopt: async (r) => { await player.adopt(r); if (r.settings) { Object.assign(settings, sanitize({ ...settings, ...r.settings })); audio.apply(); await store.set('kv', 'settings', { ...settings }); } } }));
   ui.add('legal', new LegalScreen({ ui }));
   ui.add('nickname', new NicknameScreen({ ui, save: async (name, first) => {
     if (!first) return player.setNickname(name);
@@ -92,7 +105,7 @@ async function boot() {
     onInvalid: (why) => gameScreen.setGuide(why === 'far' ? 'ボールの近くからフリックしよう' : 'もう少し長く、上へフリックしよう'),
   });
 
-  frameTitle(); audio.music('title'); ui.go('title');
+  audio.music('title'); ui.go('title'); applyDisplay();
   if (!player.nickname) ui.open('nickname', { first: true, done: () => ui.screens.title.show() });
   if (notice) ui.toast(notice);
 
