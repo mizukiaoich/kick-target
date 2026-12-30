@@ -29,7 +29,7 @@
 
 ### 3. 公開前に必ず行うこと
 
-- `public/privacy.html` と `public/terms.html` の【運営者名・連絡先を記入してください】を書き換える。
+- `public/privacy.html` と `public/terms.html` の運営者名と連絡先が正しいか確かめる。
 - 自分のスマートフォンの実機で操作感を確かめる。
 
 ### 手元のPCから Cloudflare に公開する場合
@@ -117,6 +117,7 @@ scripts/  難易度計算、API公開、書体の作り直し
 
 ## 変更記録
 
+- 1.0.4: プライバシーポリシーと利用規約に運営者名と連絡先を記入
 - 1.0.3: ステージクリア時の補充を3球から9球に変更(`rulesVersion` を2に)
 - 1.0.2: 上段の高さを狙いやすく調整(`viewConfig.js` の `topAssist`)
 - 1.0.1: 中段の高さを狙いやすく調整(`viewConfig.js` の `gain` と `midAssist`)
