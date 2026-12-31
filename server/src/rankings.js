@@ -1,4 +1,6 @@
 const MAX = 100;
+// 並び順の値。未クリアは破壊枚数、全クリアはこの値 + 残り球数
+export const CLEAR_KEY = 136;
 const cache = new Map(); // 同じ拠点での連続アクセスの読み取りを減らす短い記憶
 
 async function topRows(db, periodId, now, ttl) {
@@ -10,10 +12,10 @@ async function topRows(db, periodId, now, ttl) {
   return rows;
 }
 export const clearCache = () => cache.clear();
-const pub = (r, rank) => ({ rank, nickname: r.nickname, destroyed: r.destroyed_panels, clearedAll: !!r.cleared_all });
+const pub = (r, rank) => ({ rank, nickname: r.nickname, destroyed: r.destroyed_panels, clearedAll: !!r.cleared_all, ballsLeft: r.cleared_all ? r.score_key - CLEAR_KEY : null });
 
 export async function rankOf(db, periodId, playerId) {
-  const r = await db.prepare(`SELECT nickname_snapshot AS nickname, destroyed_panels, cleared_all, final_rank,
+  const r = await db.prepare(`SELECT nickname_snapshot AS nickname, destroyed_panels, cleared_all, score_key, final_rank,
     1 + COALESCE((SELECT SUM(players) FROM score_counts c WHERE c.period_id = w.period_id AND c.score_key > w.score_key), 0) AS rank
     FROM weekly_rankings w WHERE period_id = ? AND player_id = ?`).bind(periodId, playerId).first();
   return r ? pub(r, r.final_rank ?? r.rank) : null;
@@ -26,7 +28,7 @@ export async function pastPeriods(db, now, playerId) {
   const { results } = await db.prepare('SELECT period_id, starts_at, ends_at FROM periods WHERE ends_at <= ? ORDER BY period_id DESC LIMIT 260').bind(now).all();
   const mine = new Map();
   if (playerId) {
-    const m = await db.prepare(`SELECT w.period_id, nickname_snapshot AS nickname, destroyed_panels, cleared_all,
+    const m = await db.prepare(`SELECT w.period_id, nickname_snapshot AS nickname, destroyed_panels, cleared_all, score_key,
       COALESCE(final_rank, 1 + COALESCE((SELECT SUM(players) FROM score_counts c WHERE c.period_id = w.period_id AND c.score_key > w.score_key), 0)) AS rank
       FROM weekly_rankings w WHERE player_id = ? ORDER BY period_id DESC LIMIT 260`).bind(playerId).all();
     for (const r of m.results) mine.set(r.period_id, pub(r, r.rank));

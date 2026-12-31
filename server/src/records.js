@@ -2,7 +2,7 @@ import { gameConfig } from '../../shared/gameConfig.js';
 import { stages } from '../../shared/stageConfig.js';
 import { GameCore, replay } from '../../shared/core.js';
 import { sha256 } from './crypto.js';
-import { rankOf } from './rankings.js';
+import { rankOf, CLEAR_KEY } from './rankings.js';
 import { HttpError } from './http.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -27,7 +27,7 @@ export async function submitRecord(db, player, body, now, period) {
   const result = verify(body);
   const answer = async (extra) => {
     const me = await rankOf(db, period.periodId, player.player_id);
-    return { status: 'accepted', periodId: period.periodId, rank: me?.rank, best: me && { destroyed: me.destroyed, clearedAll: me.clearedAll }, ...extra };
+    return { status: 'accepted', periodId: period.periodId, rank: me?.rank, best: me && { destroyed: me.destroyed, clearedAll: me.clearedAll, ballsLeft: me.ballsLeft }, ...extra };
   };
   const log = JSON.stringify(body.shots.map((s) => [s.s, s.t, s.x, s.y, s.c, s.l, s.q, s.d])), hash = await sha256(log);
   const dup = await db.prepare('SELECT record_id, player_id FROM weekly_records WHERE record_id = ?1 OR log_hash = ?2').bind(body.recordId, hash).first();
@@ -35,7 +35,7 @@ export async function submitRecord(db, player, body, now, period) {
     if (dup.player_id === player.player_id) return answer({ duplicate: true, improved: false }); // 再送。もう受理している
     throw new HttpError(422, 'copied', 'この記録はすでに使われています。');
   }
-  const cleared = result.clearedAll ? 1 : 0, key = cleared * 100 + result.destroyed, id = period.periodId, pid = player.player_id;
+  const cleared = result.clearedAll ? 1 : 0, key = cleared ? CLEAR_KEY + result.ballsLeft : result.destroyed, id = period.periodId, pid = player.player_id;
   const improve = 'NOT EXISTS (SELECT 1 FROM weekly_rankings WHERE period_id = ?1 AND player_id = ?2 AND score_key >= ?3)';
   let r;
   try {

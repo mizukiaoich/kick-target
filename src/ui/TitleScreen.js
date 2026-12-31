@@ -10,7 +10,7 @@ export class TitleScreen {
         h('div', { class: 'row three' }, button('ランキング', () => ui.open('ranking')), button('遊び方', () => ui.open('howto')), button('設定', () => ui.open('settings', { from: 'title' }))), this.info));
   }
   show() {
-    const b = this.best(); this.me.textContent = this.player.nickname ? `${this.player.nickname}${b ? `　自己ベスト ${b.destroyed}枚${b.clearedAll ? '・CLEAR' : ''}` : ''}` : '';
+    const b = this.best(); this.me.textContent = this.player.nickname ? `${this.player.nickname}${b ? `　自己ベスト ${b.destroyed}枚${b.clearedAll ? `・CLEAR${b.ballsLeft != null ? `・残り${b.ballsLeft}球` : ''}` : ''}` : ''}` : '';
     const p = this.period(); this.info.textContent = p ? `今週のランキング ${formatPeriod(p)}` : this.player.api.enabled ? 'ランキングはオンライン時に参加できます' : 'オンラインランキングは準備中です';
   }
   resume() { this.show(); }

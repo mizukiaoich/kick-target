@@ -8,7 +8,7 @@ export class ResultScreen {
   }
   show({ summary, stages, isBest }) {
     this.box.replaceChildren(...[h('h2', { class: summary.clearedAll ? 'clear' : 'over' }, summary.clearedAll ? 'GAME CLEAR' : 'GAME OVER'),
-      h('p', { class: 'score' }, h('b', {}, String(summary.destroyed)), h('span', {}, ' / 36枚')), isBest && h('p', { class: 'best' }, '自己ベスト更新！'),
+      h('p', { class: 'score' }, h('b', {}, String(summary.destroyed)), h('span', {}, ' / 36枚')), summary.clearedAll && h('p', { class: 'left' }, `残り${summary.ballsLeft}球`), isBest && h('p', { class: 'best' }, '自己ベスト更新！'),
       h('div', { class: 'stages' }, stages.map((_, i) => { const r = summary.stageResults[i]; return h('div', { class: r ? '' : 'none' }, h('span', {}, `STAGE ${i + 1}`), grid(r ? r.destroyed : 0), h('b', {}, r ? (r.cleared ? 'CLEAR' : `${r.destroyed}枚`) : '−')); })), this.status, this.acts].filter(Boolean));
   }
   setStatus(t, kind = '') { this.status.textContent = t; this.status.className = 'send ' + kind; }

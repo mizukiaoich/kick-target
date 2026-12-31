@@ -41,7 +41,7 @@ async function boot() {
   const queue = new OfflineQueue(store, player, {
     onChange: (id, r) => {
       if (id !== lastRecord) return; const s = ui.screens.result;
-      if (r.state === 'accepted') s.setStatus(r.improved === false ? `送信しました。今週のベストは ${r.best.destroyed}枚（${r.rank}位）` : `ランキングに登録しました。今週 ${r.rank}位`, 'ok');
+      if (r.state === 'accepted') s.setStatus(r.improved === false ? `送信しました。今週のベストは ${r.best.destroyed}枚${r.best.clearedAll ? `・残り${r.best.ballsLeft}球` : ''}（${r.rank}位）` : `ランキングに登録しました。今週 ${r.rank}位`, 'ok');
       else if (r.state === 'rejected') s.setStatus(`この記録は登録できませんでした。${r.message}`, 'ng');
       else s.setStatus('記録を端末に保存しました。通信できたときに自動で送信します。');
     },
@@ -52,9 +52,9 @@ async function boot() {
     cfg: gameConfig, stages, scene, screen: gameScreen, audio, vibrate,
     onPause: () => { input.cancel(); scene.ball.held = false; ui.open('pause'); },
     onResult: async (core) => {
-      const summary = core.summary(), score = (s) => (s ? (s.clearedAll ? 100 : 0) + s.destroyed : -1), isBest = score(summary) > score(best) && summary.destroyed > 0;
+      const summary = core.summary(), score = (s) => (s ? (s.clearedAll ? 100 + (s.ballsLeft ?? 0) : 0) + s.destroyed : -1), isBest = score(summary) > score(best) && summary.destroyed > 0;
       ui.open('result', { summary, stages, isBest }); ui.screens.result.setStatus(player.api.enabled ? '記録を送信しています…' : '');
-      if (isBest) { best = { destroyed: summary.destroyed, clearedAll: summary.clearedAll }; await store.set('kv', 'best', best); }
+      if (isBest) { best = { destroyed: summary.destroyed, clearedAll: summary.clearedAll, ballsLeft: summary.ballsLeft }; await store.set('kv', 'best', best); }
       if (!player.api.enabled) return;
       const recordId = (lastRecord = uuid());
       await queue.add({ recordId, gameVersion: gameConfig.gameVersion, rulesVersion: gameConfig.rulesVersion, destroyed: summary.destroyed, clearedAll: summary.clearedAll, shots: core.shots, createdAt: Date.now() });

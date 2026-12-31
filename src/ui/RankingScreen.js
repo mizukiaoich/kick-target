@@ -3,8 +3,9 @@ import { page } from './UI.js';
 import { formatPeriod, countdown, jst } from './format.js';
 const EVERY = 30000;
 const res = (r) => h('span', { class: 'res ' + (r.clearedAll ? 'clear' : '') }, r.clearedAll ? 'CLEAR' : 'GAME OVER');
-const row = (r) => h('li', { class: `${r.rank <= 3 ? 'top r' + r.rank : ''} ${r.mine ? 'mine' : ''}` }, h('b', { class: 'rank' }, String(r.rank)), h('span', { class: 'nick' }, r.nickname), res(r), h('b', { class: 'num' }, String(r.destroyed), h('small', {}, '枚')));
-const meRow = (m, none) => m ? [h('b', { class: 'rank' }, `${m.rank}位`), h('span', { class: 'nick' }, m.nickname), res(m), h('b', { class: 'num' }, String(m.destroyed), h('small', {}, '枚'))] : [h('span', {}, none)];
+const num = (r) => h('b', { class: 'num' }, String(r.destroyed), h('small', {}, '枚'), r.clearedAll && r.ballsLeft != null && h('span', { class: 'left' }, `残り${r.ballsLeft}球`));
+const row = (r) => h('li', { class: `${r.rank <= 3 ? 'top r' + r.rank : ''} ${r.mine ? 'mine' : ''}` }, h('b', { class: 'rank' }, String(r.rank)), h('span', { class: 'nick' }, r.nickname), res(r), num(r));
+const meRow = (m, none) => m ? [h('b', { class: 'rank' }, `${m.rank}位`), h('span', { class: 'nick' }, m.nickname), res(m), num(m)] : [h('span', {}, none)];
 
 export class RankingScreen {
   constructor({ ui, player, onPeriod }) {
