@@ -17,6 +17,7 @@ import { GameScreen } from './ui/GameScreen.js';
 import { PauseScreen } from './ui/PauseScreen.js';
 import { ResultScreen } from './ui/ResultScreen.js';
 import { SettingsScreen } from './ui/SettingsScreen.js';
+import { PracticeScreen } from './ui/PracticeScreen.js';
 import { RankingScreen, PastScreen } from './ui/RankingScreen.js';
 import { HowToScreen, NicknameScreen, LegalScreen } from './ui/InfoScreens.js';
 
@@ -52,6 +53,7 @@ async function boot() {
     cfg: gameConfig, stages, scene, screen: gameScreen, audio, vibrate,
     onPause: () => { input.cancel(); scene.ball.held = false; ui.open('pause'); },
     onResult: async (core) => {
+      if (game.practice) { ui.open('result', { summary: core.summary(), stages: game.list, practice: game.practice }); ui.screens.result.setStatus('練習の結果は記録されません。'); return; }
       const summary = core.summary(), score = (s) => (s ? (s.clearedAll ? 100 + (s.ballsLeft ?? 0) : 0) + s.destroyed : -1), isBest = score(summary) > score(best) && summary.destroyed > 0;
       ui.open('result', { summary, stages, isBest }); ui.screens.result.setStatus(player.api.enabled ? '記録を送信しています…' : '');
       if (isBest) { best = { destroyed: summary.destroyed, clearedAll: summary.clearedAll, ballsLeft: summary.ballsLeft }; await store.set('kv', 'best', best); }
@@ -62,7 +64,8 @@ async function boot() {
   });
   // 情報欄やメニューの実際の位置を測り、残った範囲にゴールとボールを収める(プレイ中のカメラは固定)
   const app = document.getElementById('app');
-  scene.getArea = (w, hgt) => {
+  scene.getArea = (w, hgt) => ({ radius: game.core.radius, ...area(w, hgt) });
+  const area = (w, hgt) => {
     const y0 = app.getBoundingClientRect().top, box = (q) => { const r = root.querySelector(q)?.getBoundingClientRect(); return r?.height ? { top: r.top - y0, bottom: r.bottom - y0 } : null; };
     if (game.state.is('TITLE')) {
       if (w > hgt) return { shiftX: -w * 0.17, bottom: hgt - 6 };
@@ -70,6 +73,7 @@ async function boot() {
     }
     const hud = box('.hud'), guide = w > hgt ? 6 : 38, low = settings.hudPosition === 'bottom';
     if (!hud) return { bottom: hgt - guide };
+    if (game.core.stage.flip) return low ? { top: hgt - hud.top + 8, bottom: hgt - 12 } : { top: guide, bottom: hgt - hud.bottom - 10 }; // 上下逆転では画面の上がボール側
     return low ? { top: 12, bottom: hud.top - 8 } : { top: hud.bottom + 10, bottom: hgt - guide };
   };
   const fitScene = () => { scene.resize(); if (game.state.is('TITLE')) scene.ball.titlePose(canvas.clientWidth <= canvas.clientHeight); };
@@ -80,13 +84,16 @@ async function boot() {
     app.style.setProperty('--scale', settings.screenSize / 100); app.dataset.hud = settings.hudPosition; fitScene();
   };
   addEventListener('resize', applyDisplay); window.visualViewport?.addEventListener('resize', applyDisplay); addEventListener('focusout', () => setTimeout(applyDisplay, 250));
-  const start = () => { ui.go('game'); game.start(); fitScene(); };
+  const play = (practice) => { ui.go('game'); game.start(practice); fitScene(); };
+  const start = () => play(null);
+  game.onStage = (st) => { gameScreen.setStage(st, !!game.practice); fitScene(); };
   const toTitle = () => { game.toTitle(); ui.go('title'); fitScene(); };
 
   ui.add('game', gameScreen);
   ui.add('title', new TitleScreen({ ui, player, start, best: () => best, period: () => period }));
   ui.add('pause', new PauseScreen({ ui, resume: () => { ui.back(); fitScene(); game.resume(); }, quit: toTitle }));
-  ui.add('result', new ResultScreen({ ui, retry: start, quit: toTitle }));
+  ui.add('result', new ResultScreen({ ui, retry: () => play(game.practice), quit: toTitle, choose: () => { toTitle(); ui.open('practice'); } }));
+  ui.add('practice', new PracticeScreen({ ui, start: play }));
   ui.add('ranking', new RankingScreen({ ui, player, onPeriod: (p) => { period = p; } }));
   ui.add('past', new PastScreen({ ui, player }));
   ui.add('howto', new HowToScreen({ ui }));
@@ -101,8 +108,8 @@ async function boot() {
   } }));
 
   const input = new FlickInput(canvas, {
-    canShoot: () => game.canShoot, getView: () => scene.cam.view, onFlick: (f) => game.flick(f), onGrab: (v) => { scene.ball.held = v; },
-    onInvalid: (why) => gameScreen.setGuide(why === 'far' ? 'ボールの近くからフリックしよう' : 'もう少し長く、上へフリックしよう'),
+    canShoot: () => game.canShoot, getView: () => scene.cam.view, isFlipped: () => !!game.core.stage.flip, onFlick: (f) => game.flick(f), onGrab: (v) => { scene.ball.held = v; },
+    onInvalid: (why) => gameScreen.setGuide(why === 'far' ? 'ボールの近くからフリックしよう' : `もう少し長く、${game.core.stage.flip ? '下' : '上'}へフリックしよう`),
   });
 
   audio.music('title'); ui.go('title'); applyDisplay();

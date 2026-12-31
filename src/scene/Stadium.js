@@ -32,5 +32,16 @@ export function createStadium() {
     }),
   }));
   sky.position.set(0, 14, -50); g.add(sky);
+  // 月面の回だけ景色を変える
+  const grass = turf.material.map; let dust;
+  g.userData.setMoon = (on) => {
+    if (on && !dust) dust = canvasTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#a9adb8'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 5000; i++) { ctx.fillStyle = Math.random() < 0.5 ? 'rgba(60,64,80,.12)' : 'rgba(255,255,255,.12)'; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      for (let i = 0; i < 26; i++) { const x = 40 + Math.random() * (w - 80), y = 40 + Math.random() * (h - 80), r = 6 + Math.random() * 28; ctx.fillStyle = 'rgba(70,74,92,.35)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(205,208,218,.5)'; ctx.beginPath(); ctx.arc(x + r * 0.16, y + r * 0.2, r * 0.82, 0, 7); ctx.fill(); }
+    }, { repeat: [7, 4] });
+    turf.material.map = on ? dust : grass; turf.material.needsUpdate = true;
+    sky.material.color.set(on ? '#141a3c' : '#ffffff'); stand.visible = roof.visible = trim.visible = !on;
+  };
   return g;
 }

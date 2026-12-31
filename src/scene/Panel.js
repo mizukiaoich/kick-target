@@ -34,6 +34,8 @@ export class Panels {
     for (let i = 0; i < S.max; i++) this.shards.setColorAt(i, new THREE.Color('#fff'));
     this.shards.count = 0; this.group.add(this.shards);
   }
+  // 動くパネル: 毎フレーム、ルール側と同じ位置に合わせる
+  setShift(xOf, scaleX) { this.scaleX = scaleX; this.meshes.forEach((m, i) => { m.position.x = xOf(i); m.scale.x = m.scale.y * scaleX; }); }
   show(alive, animate) { this.meshes.forEach((m, i) => { m.visible = alive[i]; }); this.drop = animate ? 0 : 1; this.pose(); }
   pose() { this.meshes.forEach((m, i) => { const k = Math.min(Math.max(this.drop * 2.2 - i * 0.11, 0), 1), e = 1 - Math.pow(1 - k, 3); m.scale.setScalar(Math.max(e, 0.001)); m.rotation.y = (1 - e) * 1.6; }); }
   smash(ev) {
@@ -41,7 +43,7 @@ export class Panels {
     for (const i of ev.indices) {
       const m = this.meshes[i], R = this.rects[i]; m.visible = false;
       for (let n = 0; n < S.perPanel && this.list.length < S.max; n++) {
-        const x = R.x + (Math.random() - 0.5) * this.cfg.width * 0.9, y = R.y + (Math.random() - 0.5) * this.cfg.height * 0.9;
+        const x = m.position.x + (Math.random() - 0.5) * this.cfg.width * (this.scaleX ?? 1) * 0.9, y = R.y + (Math.random() - 0.5) * this.cfg.height * 0.9;
         const dx = x - ev.x, dy = y - ev.y, near = 1 / (0.5 + Math.hypot(dx, dy));
         this.list.push({ p: [x, y, 0], v: [dx * 4 * near + ev.vx * 0.15 + (Math.random() - 0.5) * 2, dy * 4 * near + 1.6 + Math.random() * 2.4, (Math.random() < 0.6 ? 1 : -0.7) * (1.5 + Math.random() * 4)],
           r: [Math.random() * 6, Math.random() * 6, Math.random() * 6], w: [(Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18],

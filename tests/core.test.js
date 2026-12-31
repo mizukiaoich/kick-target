@@ -60,3 +60,14 @@ test('不正な記録は再計算で弾かれる', () => {
   assert.equal(reason((a) => { a.pop(); }), 'unfinished'); assert.equal(reason((a) => { a[1].t = a[0].t; }), 'timing'); assert.equal(reason((a) => { a[0].x = 1e9; }), 'bad_input'); assert.equal(reason((a) => { a[0].s = 3; }), 'stage_order');
   assert.equal(reason(() => []), 'shot_count'); assert.equal(reason((a) => [...a, ...a]), 'shot_count'); assert.equal(reason((a) => { a[0].d = 1; }), 'bad_input'); assert.equal(replay(null, cfg, stages).ok, false); assert.equal(replay([null], cfg, stages).ok, false);
 });
+
+test('練習コース: どの仕掛けでもシュートは有限時間で終わり、異常値が出ない', async () => {
+  const { courses } = await import('../shared/courses.js'); assert.equal(courses.length, 13); let k = 3; const rnd = () => ((k = (k * 48271) % 2147483647) / 2147483647);
+  for (const c of courses) { assert.equal(c.stages.length, 4); for (let n = 0; n < 400; n++) { const g = new GameCore(cfg, c.stages, n % 4); g.tick = Math.floor(rnd() * 5000); const { path } = fly(g, inp((rnd() - 0.5) * 12, rnd() * 8 - 1, rnd() - 0.5, rnd(), rnd())); assert.ok(path.length <= cfg.shotEnd.maxSec * hz + 1, c.id); for (const p of path) assert.ok(Number.isFinite(p.x + p.y + p.z) && Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) < 150, c.id); } }
+});
+test('練習コース: 風で流れ、ワープで移り、動くパネルに当たる', async () => {
+  const { courses } = await import('../shared/courses.js'), st = (id) => courses.find((c) => c.id === id).stages;
+  assert.ok(fly(new GameCore(cfg, st('wind'), 1), inp(0, 2)).path.find((p) => p.z < 0.5).x > 0.4);
+  assert.ok(fly(new GameCore(cfg, st('warp'), 1), inp(0, 1.6)).ev.some((e) => e.type === 'warp'));
+  const g = new GameCore(cfg, st('panels'), 1); g.tick = 90; assert.notEqual(g.panelX(4), 0);
+});

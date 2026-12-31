@@ -5,6 +5,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#7dcff5;color:var(--ink);font:16px/1.6 var(--text)}
 #app{position:fixed;inset:0 0 auto;height:calc(var(--ah,100dvh)*var(--scale,1));container-type:size;overflow:hidden;-webkit-user-select:none;user-select:none}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#view.flipped{transform:rotate(180deg)}
 #ui,.screen{position:absolute;inset:0;pointer-events:none}
 #ui .btn,#ui button,.page,.modal{pointer-events:auto}
 h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}
@@ -64,6 +65,11 @@ button,input{font:inherit;color:inherit}
 @container (orientation:portrait){#app[data-hud=bottom] .guide{bottom:auto;top:56%}}
 @container (max-height:620px) and (orientation:portrait){.btn.big{min-height:58px;font-size:23px}.menu{gap:10px}.menu .btn{min-height:44px}.logo p{display:none}.menu{bottom:12px}}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--pale)}.seg button{min-width:64px;min-height:44px;border:0;border-radius:11px;background:none;font:16px/1 var(--pop);cursor:pointer}.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+.chip{position:absolute;left:10px;top:52%;display:grid;gap:5px;justify-items:start}.chip span{padding:3px 11px;border-radius:9px;background:var(--ink);color:#fff;font:14px/1.5 var(--pop)}.chip span:first-child{background:#fff;color:var(--ink)}
+.game.flip .guide{bottom:auto;top:46%}
+.practice{min-height:50px}
+.lead{font-weight:700}.courses{display:grid;gap:9px}.courses button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px;padding:10px 12px 10px 16px;border:0;border-radius:14px;background:#fff;text-align:left;cursor:pointer}.courses b{display:block;font:400 18px/1.4 var(--pop)}.courses small{display:block;font-size:14px;line-height:1.4}.courses i{flex:none;padding:7px 15px;border-radius:10px;background:var(--kick);color:#fff;font:15px/1.4 var(--pop)}
+.prac{text-align:center;font:16px/1.4 var(--pop)}.seg button{min-width:44px}
 .modal{position:absolute;inset:0;display:grid;place-items:center;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 14px);background:rgba(8,40,54,.55);overflow-y:auto}
 .card{width:min(440px,100%);padding:22px 20px 24px;border-radius:22px;background:#fff;display:grid;gap:14px;box-shadow:0 8px 0 rgba(8,34,46,.4)}
 .card.small{width:min(370px,100%)}

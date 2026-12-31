@@ -11,7 +11,7 @@ export class CameraManager {
     this.camera.lookAt(0, c.lookY, 0);
   }
   // area: 情報欄やメニューに隠れない縦の範囲(px)。only='goal' ならゴールだけ、なければボールまで収める
-  resize(w, h, { top = 0, bottom = h, only, shiftX = 0 } = {}) {
+  resize(w, h, { radius = gameConfig.ball.radius, top = 0, bottom = h, only, shiftX = 0 } = {}) {
     const c = viewConfig.camera, g = gameConfig.goal, cam = this.camera;
     cam.updateMatrixWorld();
     const slope = (y, z) => { const v = new THREE.Vector3(0, y, z).applyMatrix4(cam.matrixWorldInverse); return v.y / -v.z; };
@@ -26,7 +26,7 @@ export class CameraManager {
     const { ball, goal } = gameConfig;
     const b = px(0, ball.radius, ball.startZ), bar = px(0, goal.height, 0), base = px(0, 0, 0), side = px(1, ball.radius, ball.startZ);
     this.view = {
-      ballX: b.x, ballY: b.y, ballRadiusPx: (side.x - b.x) * ball.radius,
+      ballX: b.x, ballY: b.y, ballRadiusPx: (side.x - b.x) * radius,
       pxPerMeter: (base.y - bar.y) / goal.height, baseOffset: b.y - base.y, goalHeight: goal.height,
     };
     this.project = px;

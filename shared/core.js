@@ -20,19 +20,38 @@ export function panelRects(cfg) {
   return out;
 }
 
-// 障害物の現在位置。一定速度で往復し、端で反転する。
-export function obstacleX(o, tick, hz) {
-  if (!o.move) return o.x;
-  const { range, speed, phase = 0 } = o.move;
+// 回転用の三角関数。t は1周を1とする角度。組み込みの Math.sin は環境差があるので使わない
+export function sinTurn(t) {
+  let u = t - Math.floor(t), s = 1;
+  if (u >= 0.5) { u -= 0.5; s = -1; }
+  if (u > 0.25) u = 0.5 - u;
+  const x = u * 6.283185307179586, q = x * x;
+  return s * x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110)))));
+}
+export const cosTurn = (t) => sinTurn(t + 0.25);
+
+// 一定速度で往復し、端で反転する動き
+function swing(m, tick, hz) {
+  const { range, speed, phase = 0 } = m;
   const cycle = 4 * range;
   let d = (tick / hz) * speed + phase * cycle;
   d -= Math.floor(d / cycle) * cycle;
   const off = d < range ? d : d < 3 * range ? 2 * range - d : d - 4 * range;
-  return o.x + off;
+  return off;
+}
+const alongY = (o) => !!o.move && o.move.axis === 'y';
+// 障害物の現在位置
+export function obstacleX(o, tick, hz) { return o.move && !alongY(o) ? o.x + swing(o.move, tick, hz) : o.x; }
+export function obstacleY(o, tick, hz) { return alongY(o) ? o.y + swing(o.move, tick, hz) : o.y; }
+export const spinnerTurn = (o, tick, hz) => (tick / hz) * o.spin + (o.phase || 0);
+// パネルの段ごとの左右のずれ
+export function panelShift(stage, row, tick, hz) {
+  const m = stage.panelMove; if (!m) return 0;
+  return swing({ range: m.range, speed: m.speed, phase: m.rows ? m.rows[row] : 0 }, tick, hz);
 }
 
 function obstacleVx(o, tick, hz) {
-  if (!o.move) return 0;
+  if (!o.move || alongY(o)) return 0;
   return (obstacleX(o, tick + 1, hz) - obstacleX(o, tick, hz)) * hz;
 }
 
@@ -59,10 +78,11 @@ export function isValidInput(i, cfg) {
 }
 
 // 狙った点へ、重力・空気抵抗・カーブを織り込んで届く初速を求める。
-export function launch(i, cfg) {
+// stage に仕掛けがあれば、ボールの大きさ・重力の見積もり・速さが変わる。
+export function launch(i, cfg, stage = {}) {
   const { shot: s, physics: p, ball } = cfg;
-  const dt = 1 / p.hz, D = ball.startZ, r = ball.radius;
-  const speed = clamp(s.minSpeed + s.speedFromLength * i.l / 1000 + s.speedFromQuickness * i.q / 1000, s.minSpeed, s.maxSpeed);
+  const dt = 1 / p.hz, D = ball.startZ, r = stage.ballRadius ?? ball.radius, g = stage.aimGravity ?? stage.gravity ?? p.gravity;
+  const speed = clamp(s.minSpeed + s.speedFromLength * i.l / 1000 + s.speedFromQuickness * i.q / 1000, s.minSpeed, s.maxSpeed) * (stage.speedScale ?? 1);
   const aimX = i.x / 1000, aimY = i.y / 1000 < r ? r : i.y / 1000;
   const bulge = clamp((i.c / 1000) * s.curveBulge, -s.maxBulge, s.maxBulge);
   const spin = (-8 * speed * bulge) / (D * D);
@@ -71,7 +91,7 @@ export function launch(i, cfg) {
   let decay = 1, A = 0, gv = 0, G = 0, cv = 0, C = 0, sp = spin;
   for (let n = 0; n < 600 && A * speed < D; n++) {
     decay -= decay * p.airDrag * dt;
-    gv += (p.gravity - gv * p.airDrag) * dt;
+    gv += (g - gv * p.airDrag) * dt;
     cv += (sp * speed * decay - cv * p.airDrag) * dt;
     sp -= sp * p.spinDecay * dt;
     A += decay * dt; G += gv * dt; C += cv * dt;
@@ -85,11 +105,11 @@ export function launch(i, cfg) {
 }
 
 export class GameCore {
-  constructor(cfg, stages) {
+  constructor(cfg, stages, firstStage = 0) {
     this.cfg = cfg;
     this.stages = stages;
     this.rects = panelRects(cfg);
-    this.stageIndex = 0;
+    this.stageIndex = firstStage;
     this.balls = cfg.balls.initial;
     this.total = 0;
     this.stageResults = [];
@@ -102,8 +122,15 @@ export class GameCore {
     this.tick = 0;
     this.status = 'ready'; // ready | flying | stageClear | gameClear | gameOver
     this.ball = null;
-    this.obstacles = this.stages[this.stageIndex].obstacles;
+    const st = this.stage = this.stages[this.stageIndex];
+    this.obstacles = st.obstacles;
+    this.radius = st.ballRadius ?? this.cfg.ball.radius;
+    this.gravity = st.gravity ?? this.cfg.physics.gravity;
+    this.panelW = this.cfg.panel.width * (st.panelScaleX ?? 1);
   }
+
+  // 今のパネルの中心の左右位置
+  panelX(i) { const st = this.stage; return this.rects[i].x * (st.panelScaleX ?? 1) + panelShift(st, Math.floor(i / this.cfg.panel.cols), this.tick, this.cfg.physics.hz); }
 
   get remaining() { return this.panels.reduce((n, a) => n + (a ? 1 : 0), 0); }
   get finished() { return this.status === 'gameClear' || this.status === 'gameOver'; }
@@ -112,9 +139,9 @@ export class GameCore {
     if (this.status !== 'ready' || this.balls <= 0) return false;
     this.balls--;
     this.shots.push({ s: this.stageIndex, t: this.tick, ...input });
-    const v = launch(input, this.cfg);
+    const v = launch(input, this.cfg, this.stage);
     this.ball = {
-      x: 0, y: this.cfg.ball.radius, z: this.cfg.ball.startZ,
+      x: 0, y: this.radius, z: this.cfg.ball.startZ,
       vx: v.vx, vy: v.vy, vz: v.vz, spin: v.spin,
       age: 0, netAge: -1, hits: 0,
     };
@@ -139,14 +166,15 @@ export class GameCore {
 
   stepBall(ev) {
     const b = this.ball, { physics: p, goal: g, shotEnd: e } = this.cfg;
-    const r = this.cfg.ball.radius, dt = 1 / p.hz;
+    const r = this.radius, dt = 1 / p.hz;
     b.age++;
     const px = b.x, py = b.y, pz = b.z;
 
     b.vx += (-b.spin * b.vz - b.vx * p.airDrag) * dt;
-    b.vy += (-p.gravity - b.vy * p.airDrag) * dt;
+    b.vy += (-this.gravity - b.vy * p.airDrag) * dt;
     b.vz += -b.vz * p.airDrag * dt;
     b.spin -= b.spin * p.spinDecay * dt;
+    if (this.stage.wind) b.vx += this.stage.wind * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
 
     if (b.y < r) {
@@ -159,7 +187,7 @@ export class GameCore {
     }
 
     if (b.netAge < 0) { // ネットに入った後は結果が確定しているので、当たり判定をしない
-      for (let i = 0; i < this.obstacles.length; i++) this.hitObstacle(this.obstacles[i], i, ev);
+      for (let i = 0; i < this.obstacles.length; i++) this.hitObstacle(this.obstacles[i], i, ev, pz);
       if (b.z < 1 && b.z > -1) { this.hitPanels(ev); this.hitFrame(ev); }
     }
     if (b.z < 0.2) this.hitNet(px, py, pz, ev);
@@ -172,13 +200,14 @@ export class GameCore {
   }
 
   hitPanels(ev) {
-    const b = this.ball, { panel: q, physics: p } = this.cfg, r = this.cfg.ball.radius;
+    const b = this.ball, { panel: q, physics: p } = this.cfg, r = this.radius;
     const cz = clamp(b.z, -q.thickness / 2, q.thickness / 2);
     const broken = [];
     let nx = 0, ny = 0, nz = 0;
     for (const R of this.rects) {
       if (!this.panels[R.index]) continue;
-      const dx = b.x - clamp(b.x, R.x - q.width / 2, R.x + q.width / 2);
+      const X = this.stage.panelMove || this.stage.panelScaleX ? this.panelX(R.index) : R.x;
+      const dx = b.x - clamp(b.x, X - this.panelW / 2, X + this.panelW / 2);
       const dy = b.y - clamp(b.y, R.y - q.height / 2, R.y + q.height / 2);
       const dz = b.z - cz;
       if (dx * dx + dy * dy + dz * dz > r * r) continue;
@@ -198,14 +227,14 @@ export class GameCore {
   }
 
   // 球面が (cx,cy,cz) に最も近い点で触れていたら押し戻して反射させる
-  bounce(cx, cy, cz, reach, restitution, surfaceVx) {
+  bounce(cx, cy, cz, reach, restitution, surfaceVx, surfaceVy = 0) {
     const b = this.ball;
     const dx = b.x - cx, dy = b.y - cy, dz = b.z - cz;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 >= reach * reach || d2 === 0) return 0;
     const d = sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d;
     b.x = cx + nx * reach; b.y = cy + ny * reach; b.z = cz + nz * reach;
-    const vn = (b.vx - surfaceVx) * nx + b.vy * ny + b.vz * nz;
+    const vn = (b.vx - surfaceVx) * nx + (b.vy - surfaceVy) * ny + b.vz * nz;
     if (vn >= 0) return 0;
     const j = -(1 + restitution) * vn;
     b.vx += nx * j; b.vy += ny * j; b.vz += nz * j;
@@ -215,7 +244,7 @@ export class GameCore {
 
   hitFrame(ev) {
     const b = this.ball, g = this.cfg.goal, p = this.cfg.physics;
-    const reach = this.cfg.ball.radius + g.postRadius;
+    const reach = this.radius + g.postRadius;
     const w = g.halfWidth + g.postRadius, h = g.height + g.postRadius;
     const y = clamp(b.y, 0, h);
     const s = this.bounce(-w, y, 0, reach, p.postBounce, 0) || this.bounce(w, y, 0, reach, p.postBounce, 0)
@@ -223,19 +252,43 @@ export class GameCore {
     if (s > 0.3) ev.push({ type: 'post', speed: s });
   }
 
-  hitObstacle(o, index, ev) {
-    const b = this.ball, p = this.cfg.physics, r = this.cfg.ball.radius;
+  hitObstacle(o, index, ev, pz) {
+    const b = this.ball, p = this.cfg.physics, r = this.radius;
+    if (o.type === 'plate') return this.hitPlate(o, index, ev);
+    if (o.type === 'warp') { // 輪の面を奥へ通り抜けたら、対の輪から同じ向きで出る
+      const dx = b.x - o.x, dy = b.y - o.y;
+      if (pz > o.z && b.z <= o.z && dx * dx + dy * dy < o.radius * o.radius) {
+        ev.push({ type: 'warp', index, x: o.x, y: o.y, z: o.z, x2: o.to.x, y2: o.to.y, z2: o.to.z });
+        b.x += o.to.x - o.x; b.y += o.to.y - o.y; b.z += o.to.z - o.z;
+        if (o.to.turn) { b.vx = -b.vx; b.spin = -b.spin; }
+      }
+      return;
+    }
     const dz = b.z - o.z;
     if (dz > 1.2 || dz < -1.2) return;
     const ox = obstacleX(o, this.tick, p.hz), vx = obstacleVx(o, this.tick, p.hz);
     let s = 0;
-    if (o.type === 'dummy') {
+    if (o.type === 'spinner') { // 正面を向いて回る棒
+      const t = spinnerTurn(o, this.tick, p.hz), c = cosTurn(t), n = sinTurn(t), w = o.spin * 6.283185307179586;
+      const k = clamp((b.x - o.x) * c + (b.y - o.y) * n, -o.length / 2, o.length / 2);
+      s = this.bounce(o.x + k * c, o.y + k * n, o.z, r + o.radius, p.obstacleBounce, -w * k * n, w * k * c);
+    } else if (o.type === 'dummy') {
       s = this.bounce(ox, clamp(b.y, o.radius, o.height - o.radius), o.z, r + o.radius, p.obstacleBounce, vx);
     } else {
-      s = this.bounce(clamp(b.x, ox - o.w / 2, ox + o.w / 2), clamp(b.y, o.y - o.h / 2, o.y + o.h / 2),
-        clamp(b.z, o.z - o.d / 2, o.z + o.d / 2), r, p.obstacleBounce, vx);
-      if (!s && o.pole) s = this.bounce(ox, clamp(b.y, 0, o.y - o.h / 2), o.z, r + 0.06, p.obstacleBounce, vx);
+      const oy = obstacleY(o, this.tick, p.hz), vy = alongY(o) ? (obstacleY(o, this.tick + 1, p.hz) - oy) * p.hz : 0;
+      s = this.bounce(clamp(b.x, ox - o.w / 2, ox + o.w / 2), clamp(b.y, oy - o.h / 2, oy + o.h / 2),
+        clamp(b.z, o.z - o.d / 2, o.z + o.d / 2), r, p.obstacleBounce, vx, vy);
+      if (!s && o.pole) s = this.bounce(ox, clamp(b.y, 0, oy - o.h / 2), o.z, r + 0.06, p.obstacleBounce, vx);
     }
+    if (s > 0.2) ev.push({ type: 'obstacle', index, speed: s, x: b.x, y: b.y, z: b.z });
+  }
+
+  // 斜めに立つはね返り板。(nx,nz) は板の表の向き。よく弾む
+  hitPlate(o, index, ev) {
+    const b = this.ball, len = sqrt(o.nx * o.nx + o.nz * o.nz), nx = o.nx / len, nz = o.nz / len;
+    const dx = b.x - o.x, dz = b.z - o.z;
+    const a = clamp(dx * nz - dz * nx, -o.w / 2, o.w / 2), d = clamp(dx * nx + dz * nz, -o.d / 2, o.d / 2);
+    const s = this.bounce(o.x + a * nz + d * nx, clamp(b.y, o.y - o.h / 2, o.y + o.h / 2), o.z - a * nx + d * nz, this.radius, 0.92, 0);
     if (s > 0.2) ev.push({ type: 'obstacle', index, speed: s, x: b.x, y: b.y, z: b.z });
   }
 

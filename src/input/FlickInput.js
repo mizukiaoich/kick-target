@@ -3,9 +3,9 @@ import { viewConfig } from '../config/viewConfig.js';
 
 // マウスとタッチを Pointer Events でまとめて扱う
 export class FlickInput {
-  constructor(el, { canShoot, getView, onFlick, onGrab, onInvalid }) {
+  constructor(el, { canShoot, getView, isFlipped, onFlick, onGrab, onInvalid }) {
     this.points = null; this.id = null;
-    const pos = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
+    const pos = (e) => { const r = el.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top; return isFlipped?.() ? { x: r.width - x, y: r.height - y, t: e.timeStamp } : { x, y, t: e.timeStamp }; };
     el.addEventListener('pointerdown', (e) => {
       if (this.id !== null || (e.pointerType === 'mouse' && e.button !== 0) || !canShoot()) return;
       const p = pos(e), v = getView();

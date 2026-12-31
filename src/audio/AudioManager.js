@@ -46,6 +46,7 @@ export class AudioManager {
       case 'hit': this.tone(620, t, 0.07, { type: 'square', to: 240, vol: 0.18 }); break;
       case 'break': this.noise(t, 0.28, { f: 3600, type: 'highpass', vol: 0.45 }); this.noise(t, 0.12, { f: 900, vol: 0.6 }); for (let i = 0; i < 3 + k; i++) this.tone(1300 + Math.random() * 2200, t + 0.02 + Math.random() * 0.14, 0.12, { vol: 0.1 }); if (k > 1) seq(['C6', 'E6', 'G6', 'C7'].slice(0, k), 0.06, 0.22, { vol: 0.2 }); break;
       case 'obstacle': this.tone(240, t, 0.2, { type: 'sine', to: 90, vol: 0.7 }); this.tone(410, t, 0.1, { to: 200, vol: 0.2 }); break;
+      case 'warp': this.tone(300, t, 0.28, { type: 'sine', to: 1500, vol: 0.4 }); this.tone(1500, t + 0.05, 0.28, { type: 'sine', to: 420, vol: 0.2 }); break;
       case 'post': this.tone(1180, t, 0.5, { vol: 0.28 }); this.tone(1870, t, 0.32, { type: 'sine', vol: 0.16 }); break;
       case 'net': this.noise(t, 0.2, { f: 1700, vol: 0.18, q: 0.5 }); break;
       case 'button': this.tone(660, t, 0.06, { vol: 0.2 }); this.tone(990, t + 0.045, 0.08, { vol: 0.2 }); break;
